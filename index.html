@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Post a picture of…</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0b0f14">
+
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: #0b0f14;
+      color: #ffffff;
+    }
+
+    .wrap {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 28px;
+      margin-bottom: 20px;
+      font-weight: 800;
+    }
+
+    .result {
+      min-height: 90px;
+      font-size: 26px;
+      font-weight: 700;
+      background: #121a24;
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    button {
+      width: 100%;
+      padding: 20px;
+      font-size: 20px;
+      font-weight: 800;
+      border: none;
+      border-radius: 20px;
+      background: #2b74ff;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    button:active { transform: scale(0.98); }
+
+    .hint {
+      font-size: 13px;
+      opacity: 0.7;
+      margin-top: 16px;
+    }
+
+    /* Lock screen buttons */
+    .btn-secondary {
+      width: 100%;
+      padding: 16px;
+      font-size: 16px;
+      font-weight: 800;
+      border: 1px solid #223146;
+      border-radius: 18px;
+      background: #121a24;
+      color: #fff;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Lock Screen (auto Face ID prompt after setup) -->
+  <div id="lockScreen" style="
+    position: fixed; inset: 0; background: #0b0f14; color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; z-index: 9999;
+  ">
+    <div style="max-width: 520px; width: 100%; text-align: center;">
+      <div style="font-size: 28px; font-weight: 900; margin-bottom: 10px;">X APP</div>
+      <div style="opacity:.8; margin-bottom: 18px;">Locked</div>
+
+      <button id="unlockBtn">Unlock</button>
+      <button id="setupBtn" class="btn-secondary">Set up Passkey (one-time)</button>
+
+      <div id="lockMsg" style="margin-top: 12px; font-size: 13px; opacity: .8;"></div>
+    </div>
+  </div>
+
+  <!-- App UI -->
+  <div class="wrap">
+    <h1>Post a picture of…</h1>
+    <div class="result" id="result">—</div>
+    <button onclick="pickRandom()">Pick Random</button>
+    <div class="hint">Answers are pre-set in the file</div>
+  </div>
+
+  <script>
+    /* ==========================================
+       👇 EDIT YOUR ANSWERS HERE (ONE TIME)
+       ========================================== */
+    const answers = [
+      "Dale soft in naughty underwear",
+"Dale hard in naughty underwear",
+"Dale in a thong",
+"Gemma in a thong",
+"Dale in mesh underwear, Gemma decides hard or soft",
+"Gemma in mesh underwear",
+"Video of Gemma pulling down Dales underwear",
+"Dale standing behind Gemma covering her boobs",
+"Dales dick near Gemmas face", 
+"Dale Hard and Naked",
+"Dales bare Bellend", 
+"Gemma in a sexy outfit",
+"Anything Gemma Requests- NO LIMITS!",
+"Gemma in sexy underwear holding Dales dick",
+"Dale covering Gemmas Privates",
+"Video of Gemma rubbing Dales dick",
+"Gemma bum photo in underwear of choice",
+"Couples underwear photo",
+"Couples underwear photo",
+"Sink photos, Gemma decides how many",
+"Outdoor couples photo",
+"Dale outside naked",
+"Anything Gemma Requests- NO LIMITS!",
+"Gemma sucking Dale",
+"Video of Gemma jumping into Dales arms in underwear",
+"Video of Dale spanking Gemma",
+"Photo of Dale naked covering tip",
+"Video of Dale stripping off full body",
+"Video of Gemma taking her top off",
+"Couples video of a strip game",
+"Mirror video of Dale doing what Gemma decides",
+"Outdoor naughtiness photo",
+"Anything Gemma Requests- NO LIMITS!",
+"Anything Dale Requests!",
+    ];
+    /* ==========================================
+       👆 STOP EDITING HERE
+       ========================================== */
+
+    function pickRandom() {
+      const choice = answers[Math.floor(Math.random() * answers.length)];
+      document.getElementById("result").textContent = choice;
+    }
+
+    // Register Service Worker
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("service-worker.js");
+    }
+
+    // ============================
+    // Passkey Lock (Face ID on iPhone)
+    // ============================
+    const LS_PASSKEY = "xapp.passkey.enabled";
+
+    function supportsPasskeys() {
+      return !!(window.PublicKeyCredential && navigator.credentials);
+    }
+
+    function randomChallenge(len = 32) {
+      const bytes = new Uint8Array(len);
+      crypto.getRandomValues(bytes);
+      return bytes;
+    }
+
+    async function setupPasskey() {
+      const msg = document.getElementById("lockMsg");
+      if (!supportsPasskeys()) {
+        msg.textContent = "Passkeys not supported on this device/browser.";
+        return;
+      }
+
+      try {
+        await navigator.credentials.create({
+          publicKey: {
+            challenge: randomChallenge(),
+            rp: { name: "X APP" },
+            user: {
+              id: randomChallenge(16),
+              name: "xapp-user",
+              displayName: "X APP User"
+            },
+            pubKeyCredParams: [{ type: "public-key", alg: -7 }], // ES256
+            authenticatorSelection: {
+              authenticatorAttachment: "platform",
+              userVerification: "required"
+            },
+            timeout: 60000,
+            attestation: "none"
+          }
+        });
+
+        localStorage.setItem(LS_PASSKEY, "1");
+        msg.textContent = "Passkey set up ✅ Auto-unlocking…";
+        // Auto-unlock immediately after setup
+        setTimeout(() => unlock(true), 300);
+      } catch (e) {
+        msg.textContent = "Passkey setup cancelled or failed.";
+        console.error(e);
+      }
+    }
+
+    async function unlock(isAuto = false) {
+      const msg = document.getElementById("lockMsg");
+
+      if (!supportsPasskeys()) {
+        msg.textContent = "Passkeys not supported on this device/browser.";
+        return;
+      }
+
+      if (localStorage.getItem(LS_PASSKEY) !== "1") {
+        msg.textContent = "Tap “Set up Passkey (one-time)” first.";
+        return;
+      }
+
+      try {
+        await navigator.credentials.get({
+          publicKey: {
+            challenge: randomChallenge(),
+            userVerification: "required",
+            timeout: 60000
+          }
+        });
+
+        // Success => hide lock screen
+        document.getElementById("lockScreen").style.display = "none";
+      } catch (e) {
+        if (isAuto) {
+          msg.textContent = "Face ID not completed — tap Unlock to try again.";
+        } else {
+          msg.textContent = "Unlock cancelled or failed.";
+        }
+        console.error(e);
+      }
+    }
+
+    // Buttons
+    document.getElementById("setupBtn").addEventListener("click", setupPasskey);
+    document.getElementById("unlockBtn").addEventListener("click", () => unlock(false));
+
+    // Auto prompt on load (after passkey has been set up)
+    window.addEventListener("load", () => {
+      const msg = document.getElementById("lockMsg");
+      if (!supportsPasskeys()) {
+        msg.textContent = "Passkeys not supported on this device/browser.";
+        return;
+      }
+      if (localStorage.getItem(LS_PASSKEY) === "1") {
+        msg.textContent = "Checking Face ID…";
+        unlock(true);
+      } else {
+        msg.textContent = "First time: tap “Set up Passkey (one-time)”.";
+      }
+    });
+  </script>
+</body>
+</html>
